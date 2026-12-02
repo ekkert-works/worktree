@@ -56,8 +56,8 @@ The integration defines a `worktree` shell function that handles
 function is required to change the shell's directory. Without it, the binary
 prints the destination path only.
 
-`worktree s main` takes you to the initial checkout and leaves its current
-branch as-is.
+`worktree s main` and `worktree s master` take you to the initial checkout
+and leave its current branch as-is.
 
 For other branches, the shell function changes to the worktree that already
 holds the branch. The branch name must match exactly. Shell completion

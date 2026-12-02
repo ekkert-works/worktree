@@ -51,11 +51,23 @@ func TestSwitchCreatesWorktreeWhenNoneMatches(t *testing.T) {
 	}
 }
 
-func TestSwitchMainReturnsInitialCheckout(t *testing.T) {
+func TestSwitchPrimaryBranchReturnsInitialCheckout(t *testing.T) {
+	for _, branch := range []string{"main", "master"} {
+		t.Run(branch, func(t *testing.T) {
+			checkPrimaryBranch(t, branch)
+		})
+	}
+}
+
+func checkPrimaryBranch(t *testing.T, branch string) {
+	t.Helper()
 	directory := newRepository(t)
 	root, err := filepath.EvalSymlinks(directory)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if branch != "main" {
+		gitOutput(t, directory, "branch", "-m", branch)
 	}
 	gitOutput(t, directory, "switch", "-c", "scratch")
 	feature, err := switchBranch(directory, "feature")
@@ -63,23 +75,23 @@ func TestSwitchMainReturnsInitialCheckout(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	checkMain := func(t *testing.T) {
+	checkDestination := func(t *testing.T) {
 		t.Helper()
-		result, err := switchBranch(feature.Path, "main")
+		result, err := switchBranch(feature.Path, branch)
 		if err != nil || result.Path != root {
-			t.Fatalf("switch main: got %q, %v; want %q", result.Path, err, root)
+			t.Fatalf("switch %s: got %q, %v; want %q", branch, result.Path, err, root)
 		}
-		if branch := gitOutput(t, root, "branch", "--show-current"); branch != "scratch" {
-			t.Fatalf("initial checkout on %q, want scratch", branch)
+		if current := gitOutput(t, root, "branch", "--show-current"); current != "scratch" {
+			t.Fatalf("initial checkout on %q, want scratch", current)
 		}
 	}
 
-	t.Run("main is free", checkMain)
-	t.Run("main is in a linked worktree", func(t *testing.T) {
-		linkedMain := filepath.Join(t.TempDir(), "linked main")
-		if err := NewAdd(directory).Add(context.Background(), linkedMain, "main"); err != nil {
+	t.Run("branch is free", checkDestination)
+	t.Run("branch is in a linked worktree", func(t *testing.T) {
+		linked := filepath.Join(t.TempDir(), "linked "+branch)
+		if err := NewAdd(directory).Add(context.Background(), linked, branch); err != nil {
 			t.Fatal(err)
 		}
-		checkMain(t)
+		checkDestination(t)
 	})
 }
