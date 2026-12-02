@@ -64,7 +64,7 @@ func TestSwitch(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			lister := &fakeLister{worktrees: test.worktrees, err: test.listError}
 			creator := &fakeCreator{path: "/created", err: test.createError}
-			result, err := worktree.NewSwitchWorktree(lister, creator).Switch(context.Background(), worktree.SwitchCommand{Branch: test.branch})
+			result, err := worktree.NewSwitchWorktree(lister, creator, &fakeAdd{}).Switch(context.Background(), worktree.SwitchCommand{Branch: test.branch})
 			if !errors.Is(err, test.wantError) || result.Path != test.wantPath {
 				t.Fatalf("got %+v, %v; want path %q, %v", result, err, test.wantPath, test.wantError)
 			}

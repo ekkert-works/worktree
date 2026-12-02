@@ -30,21 +30,23 @@ type SwitchResult struct{ Path string }
 type SwitchWorktree struct {
 	lister  WorktreeLister
 	creator WorktreeCreator
+	main    MainCheckoutReader
 }
 
-func NewSwitchWorktree(lister WorktreeLister, creator WorktreeCreator) SwitchWorktree {
-	return SwitchWorktree{lister: lister, creator: creator}
+func NewSwitchWorktree(lister WorktreeLister, creator WorktreeCreator, main MainCheckoutReader) SwitchWorktree {
+	return SwitchWorktree{lister: lister, creator: creator, main: main}
 }
 
-// Switch moves to the worktree that holds the branch. The branch name must
-// match exactly; fuzzy matching is left to shell completion, where the user
-// sees and picks the candidate. When no worktree matches, it
-// creates one: an existing branch is checked out, and an unknown name creates a
-// branch from the one checked out in the current directory. Worktrees are the
-// only unit this tool works with; it never checks a branch out in place.
+// Switch returns the initial checkout for main. For other branches, it finds
+// an exact worktree match or creates a linked worktree. An unknown branch
+// starts from the branch checked out in the current directory.
 func (u SwitchWorktree) Switch(ctx context.Context, command SwitchCommand) (SwitchResult, error) {
 	if command.Branch == "" || strings.HasPrefix(command.Branch, "-") {
 		return SwitchResult{}, ErrInvalidBranch
+	}
+	if command.Branch == "main" {
+		path, err := u.main.ReadMainCheckout(ctx)
+		return SwitchResult{Path: path}, err
 	}
 	worktrees, err := u.lister.List(ctx)
 	if err != nil {
