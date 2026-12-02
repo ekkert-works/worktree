@@ -37,14 +37,14 @@ func NewSwitchWorktree(lister WorktreeLister, creator WorktreeCreator, main Main
 	return SwitchWorktree{lister: lister, creator: creator, main: main}
 }
 
-// Switch returns the initial checkout for main. For other branches, it finds
-// an exact worktree match or creates a linked worktree. An unknown branch
-// starts from the branch checked out in the current directory.
+// Switch returns the initial checkout for main and master. For other
+// branches, it finds an exact worktree match or creates a linked worktree.
+// An unknown branch starts from the branch checked out in the current directory.
 func (u SwitchWorktree) Switch(ctx context.Context, command SwitchCommand) (SwitchResult, error) {
 	if command.Branch == "" || strings.HasPrefix(command.Branch, "-") {
 		return SwitchResult{}, ErrInvalidBranch
 	}
-	if command.Branch == "main" {
+	if command.Branch == "main" || command.Branch == "master" {
 		path, err := u.main.ReadMainCheckout(ctx)
 		return SwitchResult{Path: path}, err
 	}
