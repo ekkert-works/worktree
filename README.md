@@ -56,9 +56,12 @@ The integration defines a `worktree` shell function that handles
 function is required to change the shell's directory. Without it, the binary
 prints the destination path only.
 
-If a worktree already holds the branch, the shell function changes to that
-directory. The branch name must match exactly; shell completion fuzzy-matches
-branches, so `worktree s feat<Tab>` offers `feature/my-change`.
+`worktree s main` takes you to the initial checkout and leaves its current
+branch as-is.
+
+For other branches, the shell function changes to the worktree that already
+holds the branch. The branch name must match exactly. Shell completion
+fuzzy-matches branches, so `worktree s feat<Tab>` offers `feature/my-change`.
 
 If no worktree matches, the command creates one and moves you there:
 
@@ -108,9 +111,8 @@ A prefix such as `worktree switch feature/` limits the suggestions. Completion
 lists sorted, unique local and remote-tracking branch names, including branches
 without a worktree. Remote branches appear with and without the remote prefix.
 Symbolic remote refs such as `origin/HEAD` are excluded. In a linked worktree,
-completion shows the same branches; a branch with no worktree gets one created on
-switch. Detached worktrees have no branch name to complete. Outside a repository,
-completion stays silent.
+completion shows the same branches. Detached worktrees have no branch name
+to complete. Outside a repository, completion stays silent.
 
 ## Structure
 

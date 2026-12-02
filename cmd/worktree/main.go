@@ -13,7 +13,7 @@ func main() {
 	lister := gitcli.NewLister(".")
 	adder := gitcli.NewAdd(".")
 	createUseCase := worktree.NewCreateWorktree(adder, adder)
-	switchUseCase := worktree.NewSwitchWorktree(lister, createUseCase)
+	switchUseCase := worktree.NewSwitchWorktree(lister, createUseCase, adder)
 	completion := worktree.NewCompleteBranches(lister)
 	os.Exit(cliin.Run(context.Background(), os.Args[1:], switchUseCase, completion, lister, os.Stdout, os.Stderr))
 }

@@ -12,7 +12,7 @@ import (
 // resolves an existing worktree, and the adder creates one when none matches.
 func switchBranch(directory, branch string) (worktree.SwitchResult, error) {
 	adder := NewAdd(directory)
-	useCase := worktree.NewSwitchWorktree(NewLister(directory), worktree.NewCreateWorktree(adder, adder))
+	useCase := worktree.NewSwitchWorktree(NewLister(directory), worktree.NewCreateWorktree(adder, adder), adder)
 	return useCase.Switch(context.Background(), worktree.SwitchCommand{Branch: branch})
 }
 
@@ -49,4 +49,37 @@ func TestSwitchCreatesWorktreeWhenNoneMatches(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestSwitchMainReturnsInitialCheckout(t *testing.T) {
+	directory := newRepository(t)
+	root, err := filepath.EvalSymlinks(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gitOutput(t, directory, "switch", "-c", "scratch")
+	feature, err := switchBranch(directory, "feature")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	checkMain := func(t *testing.T) {
+		t.Helper()
+		result, err := switchBranch(feature.Path, "main")
+		if err != nil || result.Path != root {
+			t.Fatalf("switch main: got %q, %v; want %q", result.Path, err, root)
+		}
+		if branch := gitOutput(t, root, "branch", "--show-current"); branch != "scratch" {
+			t.Fatalf("initial checkout on %q, want scratch", branch)
+		}
+	}
+
+	t.Run("main is free", checkMain)
+	t.Run("main is in a linked worktree", func(t *testing.T) {
+		linkedMain := filepath.Join(t.TempDir(), "linked main")
+		if err := NewAdd(directory).Add(context.Background(), linkedMain, "main"); err != nil {
+			t.Fatal(err)
+		}
+		checkMain(t)
+	})
 }
