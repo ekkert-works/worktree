@@ -114,13 +114,25 @@ previous_directory="$PWD"
 if worktree switch > "$scratch_directory/stdout" 2> "$scratch_directory/stderr"; then
     exit 1
 fi
-[ "$(cat "$scratch_directory/stderr")" = 'usage: worktree <switch|list> <branch>' ]
+[ "$(cat "$scratch_directory/stderr")" = 'usage: worktree switch <branch> | list | prune' ]
 [ "$PWD" = "$previous_directory" ]
 
 # A name with no branch creates a new branch from the current directory.
 worktree s added-branch
 [ "$(pwd -P)" = "$(cd "$scratch_directory/repository.worktrees/added-branch/repository" && pwd -P)" ]
 [ "$(git branch --show-current)" = added-branch ]
+
+# Prune a checkout whose upstream disappeared without moving the shell.
+git update-ref refs/remotes/origin/obsolete HEAD
+git branch --set-upstream-to=origin/obsolete feature/one >/dev/null
+previous_directory="$PWD"
+worktree prune > "$scratch_directory/stdout"
+grep -q '^Removed feature/one ' "$scratch_directory/stdout"
+[ ! -d "$scratch_directory/one tree" ]
+[ -z "$(git branch --list feature/one)" ]
+[ "$PWD" = "$previous_directory" ]
+worktree prune > "$scratch_directory/stdout"
+[ ! -s "$scratch_directory/stdout" ]
 
 # Failures stay silent and must not fall back to filenames.
 cd "$scratch_directory"

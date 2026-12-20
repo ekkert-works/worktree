@@ -84,7 +84,7 @@ your shell changes directories for you. If the switch fails, you stay in your
 current directory.
 
 `switch` supports standard repositories and paths with spaces. It cannot select
-a detached worktree by branch name, and it leaves worktree cleanup to Git.
+a detached worktree by branch name.
 Exit codes are `0` for success, `1` for an operation failure, and `2` for
 invalid usage.
 
@@ -93,6 +93,20 @@ invalid usage.
 `worktree list` shows the repository's worktrees in a `BRANCH` and `PATH` table.
 It labels detached worktrees `(detached)` and skips the bare repository itself.
 Listing leaves your current directory unchanged.
+
+## Prune worktrees
+
+Run `worktree prune` after remote branches have been deleted. It runs
+`git fetch --prune`, then removes clean linked worktrees whose remote-tracking
+upstream is gone. After each successful removal it runs `git branch -D` on
+the local branch, **even if it has unmerged commits**. Git can also remove
+ignored files inside a clean worktree.
+
+The main checkout, current worktree, detached worktrees, branches without
+a remote upstream and branches without a checkout are left alone. A failed
+fetch stops cleanup. If Git refuses a removal (for example, a dirty or locked
+worktree), the command keeps that branch, reports the error, continues with
+other worktrees and exits with status 1.
 
 ## Complete branch names
 
@@ -113,6 +127,7 @@ cmd/worktree/main.go                    wires the command together
 internal/worktree/worktree.go           worktree type and domain errors
 internal/worktree/switch_worktree.go    finds an existing worktree or asks to create one
 internal/worktree/create_worktree.go    chooses the path for a new worktree
+internal/worktree/prune_worktrees.go    removes linked checkouts with gone upstreams
 internal/worktree/complete_branches.go  finds and ranks matching branches
 internal/worktree/cliin/                parses commands and provides shell integration
 internal/worktree/gitcli/               runs Git and translates errors

@@ -52,7 +52,7 @@ func TestList(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
-			code := Run(context.Background(), []string{"list"}, nil, nil, stubLister{worktrees: test.worktrees, err: test.err}, &stdout, &stderr)
+			code := Run(context.Background(), []string{"list"}, nil, nil, stubLister{worktrees: test.worktrees, err: test.err}, nil, &stdout, &stderr)
 			if code != test.code || stdout.String() != test.output {
 				t.Fatalf("got code %d, output %q", code, stdout.String())
 			}
@@ -81,7 +81,7 @@ func TestCompletionProtocol(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			completion := &stubCompletion{branches: test.branches, err: test.err}
 			var stdout, stderr bytes.Buffer
-			code := Run(context.Background(), test.arguments, nil, completion, nil, &stdout, &stderr)
+			code := Run(context.Background(), test.arguments, nil, completion, nil, nil, &stdout, &stderr)
 			if code != test.code || stdout.String() != test.output || stderr.Len() != 0 {
 				t.Fatalf("got code %d, stdout %q, stderr %q", code, stdout.String(), stderr.String())
 			}
@@ -110,7 +110,7 @@ func TestRun(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
-			code := Run(context.Background(), test.arguments, stubSwitch{err: test.err}, nil, nil, &stdout, &stderr)
+			code := Run(context.Background(), test.arguments, stubSwitch{err: test.err}, nil, nil, nil, &stdout, &stderr)
 			if code != test.code || stdout.String() != test.output {
 				t.Fatalf("got code %d, output %q", code, stdout.String())
 			}
