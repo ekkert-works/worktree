@@ -22,7 +22,7 @@ type Lister interface {
 }
 
 type Pruner interface {
-	Prune(ctx context.Context) ([]worktree.Worktree, error)
+	Prune(ctx context.Context, progress worktree.PruneProgress) error
 }
 
 func Run(ctx context.Context, arguments []string, useCase Switcher, completion Completer, lister Lister, pruner Pruner, stdout, stderr io.Writer) int {
@@ -36,13 +36,8 @@ func Run(ctx context.Context, arguments []string, useCase Switcher, completion C
 		return listWorktrees(ctx, lister, stdout, stderr)
 	}
 	if len(arguments) == 1 && arguments[0] == "prune" {
-		removed, err := pruner.Prune(ctx)
-		for _, tree := range removed {
-			if _, writeErr := fmt.Fprintf(stdout, "Removed %s  %s\n", tree.Branch(), tree.Path()); writeErr != nil {
-				err = errors.Join(err, errors.New("worktree: cannot write prune results"))
-				break
-			}
-		}
+		fmt.Fprintln(stderr, "Fetching and pruning remote-tracking branches...")
+		err := pruner.Prune(ctx, pruneOutput{stdout, stderr})
 		if err != nil {
 			fmt.Fprintln(stderr, err)
 			return 1
@@ -131,4 +126,23 @@ func complete(ctx context.Context, arguments []string, useCase Completer, stdout
 		}
 	}
 	return 0
+}
+
+type pruneOutput struct {
+	stdout, stderr io.Writer
+}
+
+func (out pruneOutput) Checking(tree worktree.Worktree, index, total int) {
+	fmt.Fprintf(out.stderr, "[%d/%d] Checking %s\n", index, total, tree.Branch())
+}
+
+func (out pruneOutput) Failed(err error) {
+	fmt.Fprintln(out.stderr, err)
+}
+
+func (out pruneOutput) Removed(tree worktree.Worktree) error {
+	if _, err := fmt.Fprintf(out.stdout, "Removed %s  %s\n", tree.Branch(), tree.Path()); err != nil {
+		return errors.New("worktree: cannot write prune results")
+	}
+	return nil
 }

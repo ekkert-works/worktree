@@ -102,6 +102,10 @@ upstream is gone. After each successful removal it runs `git branch -D` on
 the local branch, **even if it has unmerged commits**. Git can also remove
 ignored files inside a clean worktree.
 
+Progress goes to stderr before the fetch and before each candidate, for example
+`[3/42] Checking feature/search`. Each removed checkout appears on stdout
+as soon as its branch deletion has been attempted.
+
 The main checkout, current worktree, detached worktrees, branches without
 a remote upstream and branches without a checkout are left alone. A failed
 fetch stops cleanup. If Git refuses a removal (for example, a dirty or locked

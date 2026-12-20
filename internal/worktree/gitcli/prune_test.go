@@ -41,9 +41,11 @@ func TestPruneGoneWorktrees(t *testing.T) {
 		t.Fatal(err)
 	}
 	prune := worktree.NewPruneWorktrees(NewLister(dir), NewAdd(dir), NewPruner(dir))
-	removed, err := prune.Prune(t.Context())
-	if err == nil || !strings.Contains(err.Error(), "dirty") || !strings.Contains(err.Error(), "locked") {
-		t.Fatalf("expected both refusals, got %v", err)
+	progress := &pruneLog{}
+	err := prune.Prune(t.Context(), progress)
+	removed := progress.removed
+	if err == nil || !strings.Contains(progress.failures, "dirty") || !strings.Contains(progress.failures, "locked") {
+		t.Fatalf("expected both refusals, got %v", progress.failures)
 	}
 	if len(removed) != 1 || removed[0].Branch() != "clean" {
 		t.Fatalf("removed %v", removed)
@@ -62,8 +64,21 @@ func TestPruneGoneWorktrees(t *testing.T) {
 	// A failed fetch must prevent removal even with a known missing upstream.
 	gitOutput(t, root, "worktree", "unlock", paths["locked"])
 	gitOutput(t, root, "remote", "set-url", "origin", filepath.Join(remote, "missing"))
-	if removed, err := prune.Prune(t.Context()); err == nil || !strings.Contains(err.Error(), "cannot fetch") || len(removed) != 0 {
-		t.Fatalf("failed fetch removed %v, error %v", removed, err)
+	progress = &pruneLog{}
+	if err := prune.Prune(t.Context(), progress); err == nil || !strings.Contains(err.Error(), "cannot fetch") || len(progress.removed) != 0 {
+		t.Fatalf("failed fetch removed %v, error %v", progress.removed, err)
 	}
 	gitOutput(t, paths["locked"], "status", "--short")
+}
+
+type pruneLog struct {
+	removed  []worktree.Worktree
+	failures string
+}
+
+func (l *pruneLog) Checking(worktree.Worktree, int, int) {}
+func (l *pruneLog) Failed(err error)                     { l.failures += err.Error() }
+func (l *pruneLog) Removed(tree worktree.Worktree) error {
+	l.removed = append(l.removed, tree)
+	return nil
 }

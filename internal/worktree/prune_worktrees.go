@@ -22,37 +22,56 @@ func NewPruneWorktrees(lister WorktreeLister, main MainCheckoutReader, repositor
 	return PruneWorktrees{lister: lister, main: main, repository: repository}
 }
 
-func (u PruneWorktrees) Prune(ctx context.Context) ([]Worktree, error) {
+type PruneProgress interface {
+	Checking(tree Worktree, index, total int)
+	Removed(tree Worktree) error
+	Failed(err error)
+}
+
+func (u PruneWorktrees) Prune(ctx context.Context, progress PruneProgress) error {
 	current, err := u.repository.CurrentCheckout(ctx)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	main, err := u.main.ReadMainCheckout(ctx)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	gone, err := u.repository.FetchGone(ctx)
 	if err != nil || len(gone) == 0 {
-		return nil, err
+		return err
 	}
 	trees, err := u.lister.List(ctx)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	var removed []Worktree
-	var failures []error
+	var candidates []Worktree
 	for _, tree := range trees {
-		if tree.Path() == main || tree.Path() == current || !gone[tree.Branch()] {
-			continue
-		}
-		if err := u.repository.Remove(ctx, tree); err != nil {
-			failures = append(failures, err)
-			continue
-		}
-		removed = append(removed, tree)
-		if err := u.repository.DeleteBranch(ctx, tree.Branch()); err != nil {
-			failures = append(failures, err)
+		if tree.Path() != main && tree.Path() != current && gone[tree.Branch()] {
+			candidates = append(candidates, tree)
 		}
 	}
-	return removed, errors.Join(failures...)
+	var failed bool
+	for i, tree := range candidates {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		progress.Checking(tree, i+1, len(candidates))
+		if err := u.repository.Remove(ctx, tree); err != nil {
+			progress.Failed(err)
+			failed = true
+			continue
+		}
+		if err := u.repository.DeleteBranch(ctx, tree.Branch()); err != nil {
+			progress.Failed(err)
+			failed = true
+		}
+		if err := progress.Removed(tree); err != nil {
+			return err
+		}
+	}
+	if failed {
+		return errors.New("worktree: some worktrees or branches could not be removed")
+	}
+	return nil
 }
