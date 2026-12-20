@@ -21,8 +21,11 @@ type Lister interface {
 	List(ctx context.Context) ([]worktree.Worktree, error)
 }
 
-// Run writes destinations or completion candidates to stdout.
-func Run(ctx context.Context, arguments []string, useCase Switcher, completion Completer, lister Lister, stdout, stderr io.Writer) int {
+type Pruner interface {
+	Prune(ctx context.Context) ([]worktree.Worktree, error)
+}
+
+func Run(ctx context.Context, arguments []string, useCase Switcher, completion Completer, lister Lister, pruner Pruner, stdout, stderr io.Writer) int {
 	if len(arguments) > 0 && arguments[0] == "__complete" {
 		return complete(ctx, arguments[1:], completion, stdout)
 	}
@@ -32,8 +35,22 @@ func Run(ctx context.Context, arguments []string, useCase Switcher, completion C
 	if len(arguments) == 1 && arguments[0] == "list" {
 		return listWorktrees(ctx, lister, stdout, stderr)
 	}
+	if len(arguments) == 1 && arguments[0] == "prune" {
+		removed, err := pruner.Prune(ctx)
+		for _, tree := range removed {
+			if _, writeErr := fmt.Fprintf(stdout, "Removed %s  %s\n", tree.Branch(), tree.Path()); writeErr != nil {
+				err = errors.Join(err, errors.New("worktree: cannot write prune results"))
+				break
+			}
+		}
+		if err != nil {
+			fmt.Fprintln(stderr, err)
+			return 1
+		}
+		return 0
+	}
 	if len(arguments) != 2 || !isSwitch(arguments[0]) {
-		fmt.Fprintln(stderr, "usage: worktree <switch|list> <branch>")
+		fmt.Fprintln(stderr, "usage: worktree switch <branch> | list | prune")
 		return 2
 	}
 	return switchBranch(ctx, arguments[1], useCase, stdout, stderr)
