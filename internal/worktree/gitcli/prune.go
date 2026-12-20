@@ -58,7 +58,8 @@ func (p *Pruner) Remove(ctx context.Context, tree worktree.Worktree) error {
 	return err
 }
 
-func (p *Pruner) DeleteBranch(ctx context.Context, branch string) error {
-	_, err := runGit(ctx, p.directory, fmt.Errorf("worktree: removed checkout but cannot delete branch %s", branch), "branch", "-D", "--", branch)
+func (p *Pruner) DeleteBranches(ctx context.Context, branches []string) error {
+	args := append([]string{"branch", "-D", "--"}, branches...)
+	_, err := runGit(ctx, p.directory, errors.New("worktree: could not delete all branches for removed checkouts"), args...)
 	return err
 }

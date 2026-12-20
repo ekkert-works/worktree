@@ -98,13 +98,15 @@ Listing leaves your current directory unchanged.
 
 Run `worktree prune` after remote branches have been deleted. It runs
 `git fetch --prune`, then removes clean linked worktrees whose remote-tracking
-upstream is gone. After each successful removal it runs `git branch -D` on
-the local branch, **even if it has unmerged commits**. Git can also remove
-ignored files inside a clean worktree.
+upstream is gone. It removes up to four checkouts in parallel. After each
+group of up to 16 candidates, it runs `git branch -D` only for branches whose
+checkouts were successfully removed. **This deletes even branches with
+unmerged commits.** Git can also remove ignored files inside a clean worktree.
 
 Progress goes to stderr before the fetch and before each candidate, for example
 `[3/42] Checking feature/search`. Each removed checkout appears on stdout
-as soon as its branch deletion has been attempted.
+in completion order, before branch deletion. Interrupting a batch can leave
+local branches behind for checkouts that have already been removed.
 
 The main checkout, current worktree, detached worktrees, branches without
 a remote upstream and branches without a checkout are left alone. A failed

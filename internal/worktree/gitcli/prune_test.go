@@ -3,6 +3,7 @@ package gitcli
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -18,7 +19,7 @@ func TestPruneGoneWorktrees(t *testing.T) {
 	gitOutput(t, root, "branch", "--set-upstream-to=origin/obsolete", "main")
 	gitOutput(t, root, "branch", "--track", "unused", "origin/obsolete")
 	paths := map[string]string{}
-	for _, branch := range []string{"current", "dirty", "locked", "clean", "live", "local"} {
+	for _, branch := range []string{"current", "dirty", "locked", "clean", "second", "live", "local"} {
 		path := filepath.Join(t.TempDir(), branch+" tree")
 		paths[branch] = path
 		gitOutput(t, root, "worktree", "add", "-b", branch, path)
@@ -47,17 +48,22 @@ func TestPruneGoneWorktrees(t *testing.T) {
 	if err == nil || !strings.Contains(progress.failures, "dirty") || !strings.Contains(progress.failures, "locked") {
 		t.Fatalf("expected both refusals, got %v", progress.failures)
 	}
-	if len(removed) != 1 || removed[0].Branch() != "clean" {
-		t.Fatalf("removed %v", removed)
+	var removedNames []string
+	for _, tree := range removed {
+		removedNames = append(removedNames, tree.Branch())
+		if _, err := os.Stat(tree.Path()); !os.IsNotExist(err) {
+			t.Fatalf("checkout %s remains: %v", tree.Branch(), err)
+		}
 	}
-	if _, err := os.Stat(paths["clean"]); !os.IsNotExist(err) {
-		t.Fatalf("clean checkout remains: %v", err)
+	slices.Sort(removedNames)
+	if !slices.Equal(removedNames, []string{"clean", "second"}) {
+		t.Fatalf("removed %v", removedNames)
 	}
 	if branches := gitOutput(t, root, "branch", "--list", "--format=%(refname:short)", "--sort=refname"); branches != "current\ndirty\nlive\nlocal\nlocked\nmain\nunused" {
 		t.Fatalf("remaining branches: %s", branches)
 	}
 	for branch, path := range paths {
-		if branch != "clean" && gitOutput(t, path, "branch", "--show-current") != branch {
+		if !slices.Contains(removedNames, branch) && gitOutput(t, path, "branch", "--show-current") != branch {
 			t.Errorf("lost %s", branch)
 		}
 	}
