@@ -120,3 +120,42 @@ func TestRun(t *testing.T) {
 		})
 	}
 }
+
+type streamingPruner struct {
+	t              *testing.T
+	stdout, stderr *bytes.Buffer
+}
+
+func (p streamingPruner) Prune(ctx context.Context, progress worktree.PruneProgress) error {
+	if p.stderr.Len() == 0 {
+		p.t.Fatal("no progress before fetch")
+	}
+	p.stderr.Reset()
+	tree := worktree.NewWorktree("/first", "first")
+	progress.Checking(tree, 1, 2)
+	if p.stderr.String() != "[1/2] Checking first\n" {
+		p.t.Fatalf("before removal: %q", p.stderr)
+	}
+	if err := progress.Removed(tree); err != nil {
+		return err
+	}
+	if p.stdout.String() != "Removed first  /first\n" {
+		p.t.Fatalf("before second checkout: %q", p.stdout)
+	}
+	p.stderr.Reset()
+	progress.Checking(worktree.NewWorktree("/second", "second"), 2, 2)
+	progress.Failed(worktree.ErrAmbiguous)
+	if p.stderr.String() != "[2/2] Checking second\n"+worktree.ErrAmbiguous.Error()+"\n" {
+		p.t.Fatalf("before return: %q", p.stderr)
+	}
+	return worktree.ErrReadFailure
+}
+
+func TestPruneStreamsProgress(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	pruner := streamingPruner{t, &stdout, &stderr}
+	code := Run(t.Context(), []string{"prune"}, nil, nil, nil, pruner, &stdout, &stderr)
+	if code != 1 || stdout.String() != "Removed first  /first\n" {
+		t.Fatalf("code %d, stdout %q", code, &stdout)
+	}
+}
